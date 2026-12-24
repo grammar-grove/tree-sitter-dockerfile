@@ -362,3 +362,102 @@ END
     (heredoc_block
       (heredoc_line)
       (heredoc_end))))
+
+==================
+Here-strings, shifts and quoted text open no heredoc
+==================
+
+RUN cat <<<hello
+RUN echo $((1<<2))
+RUN echo "a <<b" '<<c'
+RUN echo << x
+RUN true
+
+---
+
+(source_file
+  (run_instruction
+    (shell_command
+      (shell_fragment)))
+  (run_instruction
+    (shell_command
+      (shell_fragment)))
+  (run_instruction
+    (shell_command
+      (shell_fragment)))
+  (run_instruction
+    (shell_command
+      (shell_fragment)))
+  (run_instruction
+    (shell_command
+      (shell_fragment))))
+
+==================
+Only a whole line closes a heredoc
+==================
+
+RUN <<EOF
+EOFX=1
+  EOF
+EOF 
+EOF
+RUN true
+
+---
+
+(source_file
+  (run_instruction
+    (shell_command
+      (shell_fragment
+        (heredoc_marker)))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_line)
+      (heredoc_line)
+      (heredoc_end)))
+  (run_instruction
+    (shell_command
+      (shell_fragment))))
+
+==================
+Heredoc delimiter outside ASCII
+==================
+
+RUN <<FÏN
+echo
+FÏN
+RUN true
+
+---
+
+(source_file
+  (run_instruction
+    (shell_command
+      (shell_fragment
+        (heredoc_marker)))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end)))
+  (run_instruction
+    (shell_command
+      (shell_fragment))))
+
+==================
+Shell comment behind a heredoc marker
+==================
+
+RUN <<EOF # note
+# body
+EOF
+
+---
+
+(source_file
+  (run_instruction
+    (shell_command
+      (shell_fragment
+        (heredoc_marker)
+        (comment)))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end))))

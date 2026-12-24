@@ -42,8 +42,9 @@ RUN make catalog \
 (source_file
   (run_instruction
     (shell_command
-      (shell_fragment
-        (line_continuation)))))
+      (shell_fragment)
+      (line_continuation)
+      (shell_fragment))))
 
 ==================
 Run with an empty array
@@ -113,3 +114,47 @@ END
       (heredoc_line)
       (heredoc_line)
       (heredoc_end))))
+
+==================
+Run with a shell test
+==================
+
+RUN [ -f x ] && ls
+RUN [ "$a" = b ]
+RUN [[ -n $x ]]
+CMD ["a", "#b"]
+
+---
+
+(source_file
+  (run_instruction
+    (shell_command
+      (shell_fragment)))
+  (run_instruction
+    (shell_command
+      (shell_fragment)))
+  (run_instruction
+    (shell_command
+      (shell_fragment)))
+  (cmd_instruction
+    (json_string_array
+      (json_string)
+      (json_string))))
+
+==================
+Run with flags that have no value
+==================
+
+RUN --mount=type=secret,id=x,required --network=none -- ls a\=b
+
+---
+
+(source_file
+  (run_instruction
+    (mount_param
+      (mount_param_param)
+      (mount_param_param)
+      (mount_param_param))
+    (param)
+    (shell_command
+      (shell_fragment))))

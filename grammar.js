@@ -1,7 +1,7 @@
 module.exports = grammar({
   name: "dockerfile",
 
-  extras: ($) => [/\s+/, $.line_continuation, $.comment],
+  extras: ($) => [/\s+/, $.line_continuation, $.comment, $._comment_newline],
   externals: ($) => [
     $.heredoc_marker,
     $.heredoc_line,
@@ -9,6 +9,8 @@ module.exports = grammar({
     $.heredoc_nl,
     $.error_sentinel,
     $._eof_instruction_end,
+    $.comment,
+    $._comment_newline,
   ],
 
   rules: {
@@ -49,16 +51,24 @@ module.exports = grammar({
       seq(
         alias(/[rR][uU][nN]/, "RUN"),
         repeat(choice($.param, $.mount_param)),
+        optional(alias(token(/--[ \t]+/), "--")),
         choice($.json_string_array, $.shell_command),
         repeat($.heredoc_block),
       ),
 
     cmd_instruction: ($) => seq(alias(/[cC][mM][dD]/, "CMD"), choice($.json_string_array, $.shell_command)),
 
-    label_instruction: ($) => seq(alias(/[lL][aA][bB][eE][lL]/, "LABEL"), repeat1($.label_pair)),
+    label_instruction: ($) =>
+      seq(
+        alias(/[lL][aA][bB][eE][lL]/, "LABEL"),
+        choice(repeat1($.label_pair), alias($._spaced_label_pair, $.label_pair)),
+      ),
 
     expose_instruction: ($) =>
-      seq(alias(/[eE][xX][pP][oO][sS][eE]/, "EXPOSE"), repeat1(choice($.expose_port, $.expansion))),
+      seq(
+        alias(/[eE][xX][pP][oO][sS][eE]/, "EXPOSE"),
+        repeat1(choice($.expose_port, seq($.expansion, optional(token.immediate(/\/[a-zA-Z]+/))))),
+      ),
 
     env_instruction: ($) =>
       seq(alias(/[eE][nN][vV]/, "ENV"), choice(repeat1($.env_pair), alias($._spaced_env_pair, $.env_pair))),
@@ -67,7 +77,7 @@ module.exports = grammar({
       seq(
         alias(/[aA][dD][dD]/, "ADD"),
         repeat($.param),
-        repeat1(seq(alias($.path_with_heredoc, $.path), $._non_newline_whitespace)),
+        repeat1(seq(alias($.path_with_heredoc, $.path), $._separator)),
         alias($.path_with_heredoc, $.path),
         repeat($.heredoc_block),
       ),
@@ -76,7 +86,7 @@ module.exports = grammar({
       seq(
         alias(/[cC][oO][pP][yY]/, "COPY"),
         repeat($.param),
-        repeat1(seq(alias($.path_with_heredoc, $.path), $._non_newline_whitespace)),
+        repeat1(seq(alias($.path_with_heredoc, $.path), $._separator)),
         alias($.path_with_heredoc, $.path),
         repeat($.heredoc_block),
       ),
@@ -90,7 +100,7 @@ module.exports = grammar({
     volume_instruction: ($) =>
       seq(
         alias(/[vV][oO][lL][uU][mM][eE]/, "VOLUME"),
-        choice($.json_string_array, seq($.path, repeat(seq($._non_newline_whitespace, $.path)))),
+        choice($.json_string_array, seq($.path, repeat(seq($._separator, $.path)))),
       ),
 
     user_instruction: ($) =>
@@ -109,19 +119,35 @@ module.exports = grammar({
     _immediate_user_name_or_group_fragment: ($) =>
       choice(token.immediate(/([a-zA-Z][-a-zA-Z0-9_]*|[0-9]+)/), $._immediate_expansion),
 
-    workdir_instruction: ($) => seq(alias(/[wW][oO][rR][kK][dD][iI][rR]/, "WORKDIR"), $.path),
+    workdir_instruction: ($) => seq(alias(/[wW][oO][rR][kK][dD][iI][rR]/, "WORKDIR"), alias($._spaced_path, $.path)),
 
-    arg_instruction: ($) =>
+    // WORKDIR takes the rest of the line, spaces included.
+    _spaced_path: ($) =>
       seq(
-        alias(/[aA][rR][gG]/, "ARG"),
-        field("name", alias(/[a-zA-Z0-9_]+/, $.unquoted_string)),
-        optional(
-          seq(
-            token.immediate("="),
-            optional(field("default", choice($.double_quoted_string, $.single_quoted_string, $.unquoted_string))),
-          ),
+        choice(/[^-\s\$<]/, /<[^<]/, $.expansion),
+        repeat(choice(token.immediate(/[^\s\$]+/), token.immediate(/[ \t]+[^\s\$\\]+/), $._immediate_expansion)),
+      ),
+
+    arg_instruction: ($) => seq(alias(/[aA][rR][gG]/, "ARG"), repeat1($._arg)),
+
+    _arg: ($) =>
+      prec.right(
+        seq(
+          field("name", alias(/[a-zA-Z0-9_]+/, $.unquoted_string)),
+          optional(seq(token.immediate("="), optional(field("default", $._value)))),
         ),
       ),
+
+    _value: ($) =>
+      choice(
+        $.double_quoted_string,
+        $.single_quoted_string,
+        $.unquoted_string,
+        alias($._quoted_word, $.unquoted_string),
+      ),
+
+    // A word that starts with a quoted part and goes on: `"${PATH}:"/opt/bin`.
+    _quoted_word: ($) => seq(choice($.double_quoted_string, $.single_quoted_string), repeat1($._word_part)),
 
     onbuild_instruction: ($) => seq(alias(/[oO][nN][bB][uU][iI][lL][dD]/, "ONBUILD"), $._instruction),
 
@@ -129,7 +155,10 @@ module.exports = grammar({
       seq(alias(/[sS][tT][oO][pP][sS][iI][gG][nN][aA][lL]/, "STOPSIGNAL"), $._stopsignal_value),
 
     _stopsignal_value: ($) =>
-      seq(choice(/[A-Z0-9]+/, $.expansion), repeat(choice(token.immediate(/[A-Z0-9]+/), $._immediate_expansion))),
+      seq(
+        choice(/[A-Za-z0-9+\-]+/, $.expansion),
+        repeat(choice(token.immediate(/[A-Za-z0-9+\-]+/), $._immediate_expansion)),
+      ),
 
     healthcheck_instruction: ($) =>
       seq(
@@ -185,47 +214,69 @@ module.exports = grammar({
     _immediate_expansion: ($) => alias($._imm_expansion, $.expansion),
     _imm_expansion: ($) => seq(token.immediate("$"), $._expansion_body),
 
-    _expansion_body: ($) =>
-      choice($.variable, seq(token.immediate("{"), alias(token.immediate(/[^\}]+/), $.variable), token.immediate("}"))),
+    _expansion_body: ($) => choice($.variable, seq(token.immediate("{"), $._braced, token.immediate("}"))),
+
+    // `${name}`, `${name:-word}` and the other shell operators; anything else is kept whole.
+    _braced: ($) =>
+      choice(
+        seq(
+          $.variable,
+          optional(
+            seq(
+              token.immediate(/:?[-+?=]|##?|%%?|\/\/?|[:\[^,@]/),
+              repeat(choice(token.immediate(/[^\}\$]+/), $._immediate_expansion, token.immediate("$"))),
+            ),
+          ),
+        ),
+        alias(token.immediate(/[^a-zA-Z_\}\$][^\}]*/), $.variable),
+      ),
 
     variable: () => token.immediate(/[a-zA-Z_][a-zA-Z0-9_]*/),
 
-    env_pair: ($) =>
-      seq(
-        field("name", $._env_key),
-        token.immediate("="),
-        optional(field("value", choice($.double_quoted_string, $.single_quoted_string, $.unquoted_string))),
-      ),
+    env_pair: ($) => seq(field("name", $._env_key), token.immediate("="), optional(field("value", $._value))),
 
     _spaced_env_pair: ($) =>
       seq(
         field("name", $._env_key),
-        token.immediate(/\s+/),
-        field(
-          "value",
-          choice(
-            $.double_quoted_string,
-            $.single_quoted_string,
-            $.unquoted_string,
-            alias($._spaced_env_value, $.unquoted_string),
-          ),
-        ),
+        $._separator,
+        field("value", choice($._value, alias($._spaced_env_value, $.unquoted_string))),
       ),
 
-    _spaced_env_value: ($) => seq($.unquoted_string, repeat1(seq($._non_newline_whitespace, $.unquoted_string))),
+    _spaced_env_value: ($) => seq($._value, repeat1(seq($._separator, $._value))),
+
+    // Whitespace between words, possibly on both sides of a line continuation.
+    _separator: ($) => prec.right(repeat1($._non_newline_whitespace)),
 
     _env_key: ($) => alias(/[a-zA-Z_][a-zA-Z0-9_]*/, $.unquoted_string),
 
-    expose_port: () => seq(/\d+(-\d+)?/, optional(choice("/tcp", "/udp"))),
+    expose_port: () =>
+      seq(
+        /\d+(-\d+)?/,
+        optional(
+          choice(
+            "/tcp",
+            "/udp",
+            "/sctp",
+            alias(token.immediate(/\/([tT][cC][pP]|[uU][dD][pP]|[sS][cC][tT][pP])/), "/proto"),
+          ),
+        ),
+      ),
 
     label_pair: ($) =>
       seq(
         field(
           "key",
-          choice(alias(/[-a-zA-Z0-9\._]+/, $.unquoted_string), $.double_quoted_string, $.single_quoted_string),
+          choice(alias(/[-a-zA-Z0-9\._\/]+/, $.unquoted_string), $.double_quoted_string, $.single_quoted_string),
         ),
         token.immediate("="),
-        field("value", choice($.double_quoted_string, $.single_quoted_string, $.unquoted_string)),
+        field("value", $._value),
+      ),
+
+    _spaced_label_pair: ($) =>
+      seq(
+        field("key", alias(/[-a-zA-Z0-9\._\/]+/, $.unquoted_string)),
+        $._separator,
+        field("value", choice($._value, alias($._spaced_env_value, $.unquoted_string))),
       ),
 
     image_spec: ($) =>
@@ -262,7 +313,8 @@ module.exports = grammar({
         field("value", seq($.mount_param_param, repeat(seq(token.immediate(","), $.mount_param_param)))),
       ),
 
-    mount_param_param: () => seq(token.immediate(/[^\s=,]+/), token.immediate("="), token.immediate(/[^\s=,]+/)),
+    mount_param_param: () =>
+      seq(token.immediate(/[^\s=,]+/), optional(seq(token.immediate("="), token.immediate(/[^\s=,]+/)))),
 
     image_alias: ($) =>
       seq(
@@ -289,14 +341,25 @@ module.exports = grammar({
           //
           seq($.heredoc_marker, /[ \t]*/),
           /[,=-]/,
-          /[^\\\[\n#\s,=-][^\\\n<]*/,
-          /\\[^\n,=-]/,
+          // Plain text. As in Docker, `<<` opens a heredoc only at the start of a word, after
+          // optional digits, so `$((1<<2))` stays text.
+          /[^\\\[\n#\s,=\-"'<]([^\\\n<"']|[^\\\n<"'\s0-9][0-9]*<+)*/,
+          // Quoted text, in which `<<` opens nothing; the second form is an unpaired quote.
+          /("[^"\\\n]*"|'[^'\\\n]*')[^\\\n<"']*/,
+          /["'][^\\\n<"']*/,
+          // A `[` that cannot open an exec-form array: `[ -f x ]`, `[[ ... ]]`, `[ "$a" = b ]`.
+          /\[\[?[ \t]*([^\]\[" \t\n\\<]|"([^"\\\n]|\\.)*"[ \t]*[^,\] \t\n])[^\\\n<"']*/,
+          // A here-string, and `<<` with no word behind it.
+          /<<<+/,
+          /<<-?[ \t]+/,
+          /\\[^\r\n]/,
           /<[^<]/,
         ),
       ),
 
-    line_continuation: () => /\\[ \t]*\r*\n/,
-    required_line_continuation: () => token(prec(1, /\\\r?\n/)),
+    // Empty lines behind a continuation belong to it.
+    line_continuation: () => /\\[ \t]*\r*\n([ \t]*\r*\n)*/,
+    required_line_continuation: () => token(prec(1, /\\[ \t]*\r*\n([ \t]*\r*\n)*/)),
 
     json_string_array: ($) => seq("[", optional(seq($.json_string, repeat(seq(",", $.json_string)))), "]"),
 
@@ -330,15 +393,17 @@ module.exports = grammar({
         "'",
       ),
 
-    unquoted_string: ($) =>
-      repeat1(choice(token.immediate(/[^\s\n\"'\\\$]+/), token.immediate("\\ "), $._immediate_expansion)),
+    unquoted_string: ($) => prec.right(seq(choice($._word_chunk, $._immediate_expansion), repeat($._word_part))),
+
+    _word_chunk: () => choice(token.immediate(/[^\s\n\"'\\\$]+/), token.immediate("\\ "), token.immediate(/\\[^\s]/)),
+
+    // Past its first part a word may hold quoted text: `a"b c"d`.
+    _word_part: ($) => choice($._word_chunk, $._immediate_expansion, token.immediate(/"[^"\n]*"|'[^'\n]*'/)),
 
     double_quoted_escape_sequence: () => token.immediate(choice("\\\\", '\\"')),
 
     single_quoted_escape_sequence: () => token.immediate(choice("\\\\", "\\'")),
 
     _non_newline_whitespace: () => token.immediate(/[\t ]+/),
-
-    comment: () => /#.*/,
   },
 });

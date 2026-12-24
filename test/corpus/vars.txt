@@ -267,3 +267,30 @@ ONBUILD ADD /$SRC ./${dest}
       (path
         (expansion
           (variable))))))
+
+==================
+Expansion operators
+==================
+
+ARG X=${Y:-z} P=${Q##*/} R=${#S} T=${U:-${V}}
+
+---
+
+(source_file
+  (arg_instruction
+    (unquoted_string)
+    (unquoted_string
+      (expansion
+        (variable)))
+    (unquoted_string)
+    (unquoted_string
+      (expansion
+        (variable)))
+    (unquoted_string)
+    (unquoted_string
+      (expansion
+        (variable)))
+    (unquoted_string)
+    (unquoted_string
+      (expansion
+        (variable)))))

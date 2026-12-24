@@ -15,6 +15,16 @@ The line-ending fixes from
 [TheAuditorTool/tree-sitter-dockerfile](https://github.com/TheAuditorTool/tree-sitter-dockerfile) (at `33df056e`) and
 upstream pull requests 58, 72 and 74 are included.
 
+## Known limitations
+
+- The `# escape=` parser directive is not honoured: only `\` continues a line. Which character escapes would have to be
+  carried into every token.
+- Only the first ten heredocs of one instruction are tracked, to keep the scanner state within tree-sitter's buffer.
+- `<<` inside a quoted string that itself spans continued lines may be read as a heredoc: quotes are matched one line at
+  a time.
+- In `WORKDIR`, a `$` expansion that follows a space is not parsed.
+- A file that ends in a continuation backslash with no newline is an error.
+
 ## Use
 
 This grammar is consumed by [tree-sitter-language-pack](https://github.com/xberg-io/tree-sitter-language-pack), which

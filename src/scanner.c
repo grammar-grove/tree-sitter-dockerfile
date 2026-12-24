@@ -11,6 +11,8 @@
 typedef struct {
     bool in_heredoc;
     bool stripping_heredoc;
+    // A comment line inside a continued instruction was just read: its newline does not end it.
+    bool comment_newline;
     unsigned heredoc_count;
     char *heredocs[MAX_HEREDOCS];
 } scanner_state;
@@ -22,6 +24,8 @@ enum TokenType {
     HEREDOC_NL,
     ERROR_SENTINEL,
     EOF_INSTRUCTION_END,
+    COMMENT,
+    COMMENT_NEWLINE,
 };
 
 void *tree_sitter_dockerfile_external_scanner_create() {
@@ -51,6 +55,7 @@ unsigned tree_sitter_dockerfile_external_scanner_serialize(void *payload,
     unsigned pos = 0;
     buffer[pos++] = state->in_heredoc;
     buffer[pos++] = state->stripping_heredoc;
+    buffer[pos++] = state->comment_newline;
 
     for (unsigned i = 0; i < state->heredoc_count; i++) {
         // Add the ending null byte to the length since we'll have to copy it as
@@ -87,11 +92,13 @@ void tree_sitter_dockerfile_external_scanner_deserialize(void *payload,
     if (length == 0) {
         state->in_heredoc = false;
         state->stripping_heredoc = false;
+        state->comment_newline = false;
         state->heredoc_count = 0;
     } else {
         unsigned pos = 0;
         state->in_heredoc = buffer[pos++];
         state->stripping_heredoc = buffer[pos++];
+        state->comment_newline = buffer[pos++];
 
         unsigned heredoc_count = 0;
         for (unsigned i = 0; i < MAX_HEREDOCS; i++) {
@@ -138,6 +145,10 @@ static bool scan_marker(scanner_state *state, TSLexer *lexer) {
         lexer->advance(lexer, false);
     }
 
+    // `<<<` is a here-string.
+    if (lexer->lookahead == '<')
+        return false;
+
     int32_t quote = 0;
     if (lexer->lookahead == '"' || lexer->lookahead == '\'') {
         quote = lexer->lookahead;
@@ -166,8 +177,12 @@ static bool scan_marker(scanner_state *state, TSLexer *lexer) {
             }
         }
 
+        // Delimiters are stored and compared by their low byte, which must not end the string.
+        if ((char)lexer->lookahead == '\0')
+            return false;
+
         if (del_idx > 0) {
-            delimiter[del_idx++] = lexer->lookahead;
+            delimiter[del_idx++] = (char)lexer->lookahead;
         }
         lexer->advance(lexer, false);
 
@@ -186,6 +201,10 @@ static bool scan_marker(scanner_state *state, TSLexer *lexer) {
         }
         lexer->advance(lexer, false);
     }
+
+    // `<<` followed by a space or by nothing opens no heredoc.
+    if (del_idx == 1)
+        return false;
 
     if (del_idx == 0) {
         lexer->result_symbol = HEREDOC_MARKER;
@@ -223,8 +242,10 @@ static bool scan_content(scanner_state *state, TSLexer *lexer,
 
     state->in_heredoc = true;
 
+    // `<<-` strips leading tabs only.
     if (state->stripping_heredoc) {
-        skip_whitespace(lexer);
+        while (lexer->lookahead == '\t')
+            lexer->advance(lexer, true);
     }
 
     if (valid_symbols[HEREDOC_END]) {
@@ -232,13 +253,14 @@ static bool scan_content(scanner_state *state, TSLexer *lexer,
         // Look for the current heredoc delimiter.
         while (state->heredocs[0][delim_idx] != '\0' &&
                lexer->lookahead != '\0' &&
-               lexer->lookahead == state->heredocs[0][delim_idx]) {
+               (char)lexer->lookahead == state->heredocs[0][delim_idx]) {
             lexer->advance(lexer, false);
             delim_idx++;
         }
 
-        // Check if the entire string matched.
-        if (state->heredocs[0][delim_idx] == '\0') {
+        // The delimiter must be the whole line.
+        if (state->heredocs[0][delim_idx] == '\0' &&
+            (lexer->lookahead == '\n' || lexer->lookahead == '\r' || lexer->eof(lexer))) {
             lexer->result_symbol = HEREDOC_END;
 
             // Shift the first heredoc off the list.
@@ -284,16 +306,81 @@ static bool scan_content(scanner_state *state, TSLexer *lexer,
     }
 }
 
+// A comment is a `#` that is the first thing on its line.
+static bool scan_comment(scanner_state *state, TSLexer *lexer, const bool *valid_symbols) {
+    bool newline_skipped = false;
+    uint32_t blanks = 0;
+    // Where the instruction can end, a newline is its terminator and must not be skipped here.
+    // Behind a heredoc marker the next newline starts the body.
+    bool pending = state->heredoc_count > 0;
+    bool skip_newlines = !valid_symbols[EOF_INSTRUCTION_END] && !pending;
+
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == '\r' ||
+           lexer->lookahead == 0xfeff || (skip_newlines && lexer->lookahead == '\n')) {
+        if (lexer->lookahead == '\n') {
+            newline_skipped = true;
+            blanks = 0;
+        } else {
+            blanks++;
+        }
+        lexer->advance(lexer, true);
+    }
+
+    if (lexer->lookahead != '#')
+        return false;
+
+    // get_column rescans the line, so it is asked only at a `#`.
+    bool line_start = lexer->get_column(lexer) <= blanks || (newline_skipped && blanks == 0);
+
+    // The other comment is the shell comment behind a heredoc marker.
+    if (!(line_start || pending))
+        return false;
+
+    while (lexer->lookahead != '\n' && !lexer->eof(lexer))
+        lexer->advance(lexer, false);
+
+    // The newline of a comment line never ends an instruction: one that is still open here was continued.
+    state->comment_newline = line_start && !valid_symbols[ERROR_SENTINEL];
+    lexer->result_symbol = COMMENT;
+    return true;
+}
+
 bool tree_sitter_dockerfile_external_scanner_scan(void *payload, TSLexer *lexer,
                                                   const bool *valid_symbols) {
     scanner_state *state = payload;
 
+    if (state->comment_newline && lexer->lookahead == '\n') {
+        state->comment_newline = false;
+        lexer->advance(lexer, false);
+        lexer->mark_end(lexer);
+        // Blank lines behind the comment do not end the instruction either.
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == '\r' ||
+               lexer->lookahead == '\n') {
+            bool newline = lexer->lookahead == '\n';
+            lexer->advance(lexer, false);
+            if (newline)
+                lexer->mark_end(lexer);
+        }
+        lexer->result_symbol = COMMENT_NEWLINE;
+        return true;
+    }
+
     if (valid_symbols[ERROR_SENTINEL]) {
         if (state->in_heredoc) {
             return scan_content(state, lexer, valid_symbols);
-        } else {
-            return scan_marker(state, lexer);
         }
+        if (scan_comment(state, lexer, valid_symbols))
+            return true;
+        return scan_marker(state, lexer);
+    }
+
+    bool in_body = valid_symbols[HEREDOC_LINE] || valid_symbols[HEREDOC_END];
+    if (!in_body && valid_symbols[COMMENT]) {
+        if (scan_comment(state, lexer, valid_symbols))
+            return true;
+        // It stopped at a `#` in the middle of a line, which is text.
+        if (lexer->lookahead == '#')
+            return false;
     }
 
     // The last instruction of a file may end at EOF instead of a linebreak.

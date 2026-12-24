@@ -51,3 +51,19 @@ RUN date
   (run_instruction
     (shell_command
       (shell_fragment))))
+
+==================
+Several build arguments at once
+==================
+
+ARG a=1 b="2" c
+
+---
+
+(source_file
+  (arg_instruction
+    (unquoted_string)
+    (unquoted_string)
+    (unquoted_string)
+    (double_quoted_string)
+    (unquoted_string)))

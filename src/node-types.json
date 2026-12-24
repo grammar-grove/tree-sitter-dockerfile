@@ -27,7 +27,7 @@
     "named": true,
     "fields": {
       "default": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -45,7 +45,7 @@
         ]
       },
       "name": {
-        "multiple": false,
+        "multiple": true,
         "required": true,
         "types": [
           {
@@ -195,9 +195,13 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "expansion",
+          "named": true
+        },
         {
           "type": "variable",
           "named": true
@@ -838,7 +842,15 @@
       "required": false,
       "types": [
         {
+          "type": "double_quoted_string",
+          "named": true
+        },
+        {
           "type": "expansion",
+          "named": true
+        },
+        {
+          "type": "single_quoted_string",
           "named": true
         },
         {
@@ -930,6 +942,14 @@
   },
   {
     "type": "--",
+    "named": false
+  },
+  {
+    "type": "/proto",
+    "named": false
+  },
+  {
+    "type": "/sctp",
     "named": false
   },
   {

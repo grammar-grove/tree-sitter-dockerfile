@@ -35,3 +35,18 @@ EXPOSE 7000-7010
 (source_file
   (expose_instruction
     (expose_port)))
+
+==================
+Expose other protocols
+==================
+
+EXPOSE 80/sctp 53/UDP ${P}/tcp
+
+---
+
+(source_file
+  (expose_instruction
+    (expose_port)
+    (expose_port)
+    (expansion
+      (variable))))

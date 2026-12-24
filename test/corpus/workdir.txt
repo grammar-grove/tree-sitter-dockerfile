@@ -9,3 +9,15 @@ WORKDIR /srv/catalog
 (source_file
   (workdir_instruction
     (path)))
+
+==================
+Workdir with spaces
+==================
+
+WORKDIR /a b/c
+
+---
+
+(source_file
+  (workdir_instruction
+    (path)))

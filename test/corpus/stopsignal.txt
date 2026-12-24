@@ -67,3 +67,14 @@ STOPSIGNAL X$ Y
 ---
 
 
+
+==================
+Stop signal with an offset
+==================
+
+STOPSIGNAL SIGRTMIN+3
+
+---
+
+(source_file
+  (stopsignal_instruction))
