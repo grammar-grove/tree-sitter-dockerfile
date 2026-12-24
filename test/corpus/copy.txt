@@ -1,0 +1,69 @@
+==================
+Copy without params
+==================
+
+COPY /shelves ./stock
+
+---
+
+(source_file
+  (copy_instruction
+    (path)
+    (path)))
+
+==================
+Copy with a param
+==================
+
+COPY --from=catalog-builder /shelves ./stock
+
+---
+
+(source_file
+  (copy_instruction
+    (param)
+    (path)
+    (path)))
+
+==================
+Copy several sources
+==================
+
+COPY fiction.csv poetry.csv /data/
+
+---
+
+(source_file
+  (copy_instruction
+    (path)
+    (path)
+    (path)))
+
+==================
+Copy with several params
+==================
+
+COPY --chown=10:20 --chmod=600 keys.pem /etc/catalog/keys.pem
+
+---
+
+(source_file
+  (copy_instruction
+    (param)
+    (param)
+    (path)
+    (path)))
+
+==================
+Copy with a param that takes no argument
+==================
+
+COPY --link covers /srv/covers
+
+---
+
+(source_file
+  (copy_instruction
+    (param)
+    (path)
+    (path)))

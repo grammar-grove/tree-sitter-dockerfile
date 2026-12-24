@@ -1,0 +1,11 @@
+==================
+Workdir
+==================
+
+WORKDIR /srv/catalog
+
+---
+
+(source_file
+  (workdir_instruction
+    (path)))

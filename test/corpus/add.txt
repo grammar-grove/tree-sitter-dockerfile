@@ -1,0 +1,55 @@
+==================
+Add without params
+==================
+
+ADD /catalog ./data
+
+---
+
+(source_file
+  (add_instruction
+    (path)
+    (path)))
+
+==================
+Add with a param
+==================
+
+ADD --chown=shelf:staff /catalog ./data
+
+---
+
+(source_file
+  (add_instruction
+    (param)
+    (path)
+    (path)))
+
+==================
+Add several sources
+==================
+
+ADD index.db authors.db /var/library/
+
+---
+
+(source_file
+  (add_instruction
+    (path)
+    (path)
+    (path)))
+
+==================
+Add with several params
+==================
+
+ADD --chown=shelf:staff --chmod=640 index.db /var/library/index.db
+
+---
+
+(source_file
+  (add_instruction
+    (param)
+    (param)
+    (path)
+    (path)))

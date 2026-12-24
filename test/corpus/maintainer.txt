@@ -1,0 +1,10 @@
+==================
+Maintainer
+==================
+
+Maintainer librarian@example.org
+
+---
+
+(source_file
+  (maintainer_instruction))

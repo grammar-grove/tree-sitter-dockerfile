@@ -1,0 +1,10 @@
+==================
+Comment on its own line
+==================
+
+# build the catalog image
+
+---
+
+(source_file
+  (comment))

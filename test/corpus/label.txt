@@ -1,0 +1,116 @@
+==================
+One pair
+==================
+
+LABEL shelf="north"
+
+---
+
+(source_file
+  (label_instruction
+    (label_pair
+      (unquoted_string)
+      (double_quoted_string))))
+
+==================
+Two pairs with dotted keys
+==================
+
+LABEL org.shelf="north" org.floor="2"
+
+---
+
+(source_file
+  (label_instruction
+    (label_pair
+      (unquoted_string)
+      (double_quoted_string))
+    (label_pair
+      (unquoted_string)
+      (double_quoted_string))))
+
+==================
+Pairs across lines
+==================
+
+LABEL org.shelf="north" \
+	  org.floor="2"
+
+---
+
+(source_file
+  (label_instruction
+    (label_pair
+      (unquoted_string)
+      (double_quoted_string))
+    (line_continuation)
+    (label_pair
+      (unquoted_string)
+      (double_quoted_string))))
+
+==================
+Value with an expansion
+==================
+
+LABEL shelf="bay-${BAY}"
+
+---
+
+(source_file
+  (label_instruction
+    (label_pair
+      (unquoted_string)
+      (double_quoted_string
+        (expansion
+          (variable))))))
+
+==================
+Quoted key
+==================
+
+LABEL "floor"="ground"
+
+---
+
+(source_file
+  (label_instruction
+    (label_pair
+      (double_quoted_string)
+      (double_quoted_string))))
+
+==================
+Label followed by a signal expansion
+==================
+
+LABEL since="${YEAR}"
+STOPSIGNAL $HALT
+
+---
+
+(source_file
+  (label_instruction
+    (label_pair
+      (unquoted_string)
+      (double_quoted_string
+        (expansion
+          (variable)))))
+  (stopsignal_instruction
+    (expansion
+      (variable))))
+
+==================
+User with two expansions
+==================
+
+USER u$ID:g$ID
+
+---
+
+(source_file
+  (user_instruction
+    (unquoted_string
+      (expansion
+        (variable)))
+    (unquoted_string
+      (expansion
+        (variable)))))

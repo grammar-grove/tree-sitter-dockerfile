@@ -1,0 +1,77 @@
+==================
+From with digest and alias followed by copy
+==================
+
+FROM registry.example.org/library/base:2.4@sha256:0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0 as catalog-builder
+
+COPY build-catalog.sh /usr/local/bin/build-catalog.sh
+
+---
+
+(source_file
+  (from_instruction
+    (image_spec
+      (image_name)
+      (image_tag)
+      (image_digest))
+    (image_alias))
+  (copy_instruction
+    (path)
+    (path)))
+
+==================
+Run interrupted by comments
+==================
+
+RUN make index \
+	# sort by author
+	# then by year
+	install
+
+---
+
+(source_file
+  (run_instruction
+    (shell_command
+      (shell_fragment)
+      (line_continuation)
+      (comment)
+      (comment)
+      (shell_fragment))))
+
+==================
+Run starting with a continuation
+==================
+
+RUN \
+	# compile everything
+	make
+
+---
+
+(source_file
+  (run_instruction
+    (line_continuation)
+    (comment)
+    (shell_command
+      (shell_fragment))))
+
+==================
+Run with a comment between commands
+==================
+
+RUN \
+  ls /srv \
+  # list once more
+  ls /opt
+
+---
+
+(source_file
+  (run_instruction
+    (line_continuation)
+    (shell_command
+      (shell_fragment)
+      (line_continuation)
+      (comment)
+      (shell_fragment))))

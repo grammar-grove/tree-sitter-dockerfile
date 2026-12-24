@@ -1,0 +1,164 @@
+==================
+Image only
+==================
+
+FROM alpine
+
+---
+
+(source_file
+  (from_instruction
+    (image_spec
+      (image_name))))
+
+==================
+Image and tag
+==================
+
+FROM alpine:edge
+
+---
+
+(source_file
+  (from_instruction
+    (image_spec
+      (image_name)
+      (image_tag))))
+
+==================
+Image and digest
+==================
+
+FROM alpine@sha256:c0ffee
+
+---
+
+(source_file
+  (from_instruction
+    (image_spec
+      (image_name)
+      (image_digest))))
+
+==================
+Image with both a tag and a digest
+==================
+
+FROM alpine:edge@sha256:31337
+
+---
+
+(source_file
+  (from_instruction
+    (image_spec
+      (image_name)
+      (image_tag)
+      (image_digest))))
+
+==================
+Tag, digest and alias
+==================
+
+FROM registry.example.org/library/base:2.4@sha256:0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0 AS shelf_indexer
+
+---
+
+(source_file
+  (from_instruction
+    (image_spec
+      (image_name)
+      (image_tag)
+      (image_digest))
+    (image_alias)))
+
+==================
+From with a platform param and an expansion
+==================
+
+FROM --platform=linux/riscv64 debian-${RELEASE}-slim
+
+---
+
+(source_file
+  (from_instruction
+    (param)
+    (image_spec
+      (image_name
+        (expansion
+          (variable))))))
+
+==================
+Space splits an image name
+:error
+==================
+
+FROM x y z
+
+---
+
+
+
+==================
+Space before an expansion after the name
+:error
+==================
+
+FROM x $y
+
+---
+
+
+
+==================
+Space after a lone dollar sign
+:error
+==================
+
+FROM $ Y
+
+---
+
+
+
+==================
+Space inside a tag expansion
+:error
+==================
+
+FROM x: $Y
+
+---
+
+
+
+==================
+Space inside a digest
+:error
+==================
+
+FROM x:y@ $z
+
+---
+
+
+
+==================
+Space inside an alias
+:error
+==================
+
+FROM x AS y z
+
+---
+
+
+
+==================
+Space before an expansion after the alias
+:error
+==================
+
+FROM x AS y $Z
+
+---
+
+

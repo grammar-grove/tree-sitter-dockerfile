@@ -1,0 +1,26 @@
+{
+  "grammars": [
+    {
+      "name": "dockerfile",
+      "camelcase": "Dockerfile",
+      "scope": "source.dockerfile",
+      "path": ".",
+      "file-types": ["Dockerfile", "dockerfile", "docker", "Containerfile", "container"],
+      "highlights": ["queries/highlights.scm"]
+    }
+  ],
+  "metadata": {
+    "version": "0.3.2",
+    "license": "MIT",
+    "description": "A tree-sitter module for the Dockerfile grammar",
+    "authors": [
+      {
+        "name": "Camden Cheek",
+        "email": "camden@ccheek.com"
+      }
+    ],
+    "links": {
+      "repository": "https://github.com/grammar-grove/tree-sitter-dockerfile"
+    }
+  }
+}

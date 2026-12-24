@@ -1,0 +1,151 @@
+==================
+Strings in JSON arrays
+==================
+
+CMD ["x", "yz"]
+CMD ["\\\""]
+CMD ["\t\r\n\f\b\u00e9\uBEEF"]
+
+---
+
+(source_file
+  (cmd_instruction
+    (json_string_array
+      (json_string)
+      (json_string)))
+  (cmd_instruction
+    (json_string_array
+      (json_string
+        (escape_sequence)
+        (escape_sequence))))
+  (cmd_instruction
+    (json_string_array
+      (json_string
+        (escape_sequence)
+        (escape_sequence)
+        (escape_sequence)
+        (escape_sequence)
+        (escape_sequence)
+        (escape_sequence)
+        (escape_sequence)))))
+
+==================
+Strings in double quotes
+==================
+
+ENV K "shelf"
+ENV K "split\
+word"
+ENV K "a \" and a '"
+ENV K "one \\ backslash"
+ENV K "left alone: \q \n"
+ENV K "expanded: $ROOM ${BAY}"
+
+---
+
+(source_file
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (double_quoted_string)))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (double_quoted_string
+        (line_continuation))))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (double_quoted_string
+        (escape_sequence))))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (double_quoted_string
+        (escape_sequence))))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (double_quoted_string)))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (double_quoted_string
+        (expansion
+          (variable))
+        (expansion
+          (variable))))))
+
+==================
+Strings in single quotes
+==================
+
+ENV K 'shelf'
+ENV K 'split\
+word'
+ENV K 'two \' quotes \''
+ENV K 'one \\ backslash'
+ENV K 'left alone: \q \n'
+
+---
+
+(source_file
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (single_quoted_string)))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (single_quoted_string
+        (line_continuation))))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (single_quoted_string
+        (escape_sequence)
+        (escape_sequence))))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (single_quoted_string
+        (escape_sequence))))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (single_quoted_string))))
+
+==================
+Strings without quotes
+==================
+
+ENV K shelf
+ENV K top\ shelf
+ENV K split\
+word
+ENV K $ROOM${BAY}end
+
+---
+
+(source_file
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (unquoted_string)))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (unquoted_string)))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (unquoted_string
+        (line_continuation))))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (unquoted_string
+        (expansion
+          (variable))
+        (expansion
+          (variable))))))

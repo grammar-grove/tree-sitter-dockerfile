@@ -1,0 +1,62 @@
+==================
+User only
+==================
+
+USER librarian
+USER PageTurner
+USER night-shift
+
+---
+
+(source_file
+  (user_instruction
+    (unquoted_string))
+  (user_instruction
+    (unquoted_string))
+  (user_instruction
+    (unquoted_string)))
+
+==================
+User and group
+==================
+
+USER shelf:staff
+USER shelf:Staff
+USER shelf:Night-Staff
+
+---
+
+(source_file
+  (user_instruction
+    (unquoted_string)
+    (unquoted_string))
+  (user_instruction
+    (unquoted_string)
+    (unquoted_string))
+  (user_instruction
+    (unquoted_string)
+    (unquoted_string)))
+
+==================
+Numeric user and group
+==================
+
+USER 2001:2002
+
+---
+
+(source_file
+  (user_instruction
+    (unquoted_string)
+    (unquoted_string)))
+
+==================
+Space after the colon
+:error
+==================
+
+USER x: y
+
+---
+
+

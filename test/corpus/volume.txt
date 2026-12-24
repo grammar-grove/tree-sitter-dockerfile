@@ -1,0 +1,68 @@
+==================
+One volume
+==================
+
+VOLUME /shelves
+
+---
+
+(source_file
+  (volume_instruction
+    (path)))
+
+==================
+Two volumes
+==================
+
+volume /shelves /ledgers
+
+---
+
+(source_file
+  (volume_instruction
+    (path)
+    (path)))
+
+==================
+Volumes across lines
+==================
+
+VOLUME /shelves \
+	/ledgers
+
+---
+
+(source_file
+  (volume_instruction
+    (path)
+    (line_continuation)
+    (path)))
+
+==================
+Volume array
+==================
+
+VOLUME ["/srv/shelves"]
+
+---
+
+(source_file
+  (volume_instruction
+    (json_string_array
+      (json_string))))
+
+==================
+Volume array across lines
+==================
+
+VOLUME ["/srv/shelves", \
+		"/srv/ledgers"]
+
+---
+
+(source_file
+  (volume_instruction
+    (json_string_array
+      (json_string)
+      (line_continuation)
+      (json_string))))

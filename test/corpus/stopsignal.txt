@@ -1,0 +1,69 @@
+==================
+Signal number
+==================
+
+STOPSIGNAL 15
+
+---
+
+(source_file
+  (stopsignal_instruction))
+
+==================
+Signal name
+==================
+
+STOPSIGNAL SIGINT
+
+---
+
+(source_file
+  (stopsignal_instruction))
+
+==================
+Signal built from expansions
+==================
+
+STOPSIGNAL S$IG${NAL}X
+
+---
+
+(source_file
+  (stopsignal_instruction
+    (expansion
+      (variable))
+    (expansion
+      (variable))))
+
+==================
+Space splits a signal
+:error
+==================
+
+STOPSIGNAL X Y
+
+---
+
+
+
+==================
+Space before a signal expansion
+:error
+==================
+
+STOPSIGNAL X $Y
+
+---
+
+
+
+==================
+Space after a dollar sign in a signal
+:error
+==================
+
+STOPSIGNAL X$ Y
+
+---
+
+

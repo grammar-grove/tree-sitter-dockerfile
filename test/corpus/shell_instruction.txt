@@ -1,0 +1,14 @@
+==================
+Shell with an array
+==================
+
+SHELL ["/bin/bash","-eu","-c"]
+
+---
+
+(source_file
+  (shell_instruction
+    (json_string_array
+      (json_string)
+      (json_string)
+      (json_string))))

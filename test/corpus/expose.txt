@@ -1,0 +1,37 @@
+==================
+One port
+==================
+
+EXPOSE 8080
+
+---
+
+(source_file
+  (expose_instruction
+    (expose_port)))
+
+==================
+Several ports
+==================
+
+EXPOSE 8080 8443/tcp 5353/udp
+
+---
+
+(source_file
+  (expose_instruction
+    (expose_port)
+    (expose_port)
+    (expose_port)))
+
+==================
+Range of ports
+==================
+
+EXPOSE 7000-7010
+
+---
+
+(source_file
+  (expose_instruction
+    (expose_port)))

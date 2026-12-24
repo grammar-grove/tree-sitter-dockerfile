@@ -1,0 +1,10 @@
+==================
+Cross build copy
+==================
+
+CROSS_BUILD_COPY emulator-ARCH-static /usr/local/bin/
+
+---
+
+(source_file
+  (cross_build_instruction))

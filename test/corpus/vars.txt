@@ -1,0 +1,269 @@
+==================
+Expansions in add
+==================
+
+ADD /$SRC ./${dest}
+
+---
+
+(source_file
+  (add_instruction
+    (path
+      (expansion
+        (variable)))
+    (path
+      (expansion
+        (variable)))))
+
+==================
+Expansions in copy
+==================
+
+COPY $SRC ./${dest}
+
+---
+
+(source_file
+  (copy_instruction
+    (path
+      (expansion
+        (variable)))
+    (path
+      (expansion
+        (variable)))))
+
+==================
+Expansion with a default value
+==================
+
+COPY $SRC ./${dest:-shelf}
+
+---
+
+(source_file
+  (copy_instruction
+    (path
+      (expansion
+        (variable)))
+    (path
+      (expansion
+        (variable)))))
+
+==================
+Expansions in env values
+==================
+
+ENV A="x$ONE" \
+	B=y\ z$TWO \
+	C="y${three}" \
+	D=y\ ${four}z 
+
+---
+
+(source_file
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (double_quoted_string
+        (expansion
+          (variable))))
+    (line_continuation)
+    (env_pair
+      (unquoted_string)
+      (unquoted_string
+        (expansion
+          (variable))))
+    (line_continuation)
+    (env_pair
+      (unquoted_string)
+      (double_quoted_string
+        (expansion
+          (variable))))
+    (line_continuation)
+    (env_pair
+      (unquoted_string)
+      (unquoted_string
+        (expansion
+          (variable))))))
+
+==================
+Underscores around expansion names
+==================
+
+ENV A="$_x${y_}" 
+
+---
+
+(source_file
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (double_quoted_string
+        (expansion
+          (variable))
+        (expansion
+          (variable))))))
+
+==================
+Empty env values
+==================
+
+ENV A= \
+	B= \
+	C="y${z}" \
+	D= 
+ENV E=
+
+---
+
+(source_file
+  (env_instruction
+    (env_pair
+      (unquoted_string))
+    (line_continuation)
+    (env_pair
+      (unquoted_string))
+    (line_continuation)
+    (env_pair
+      (unquoted_string)
+      (double_quoted_string
+        (expansion
+          (variable))))
+    (line_continuation)
+    (env_pair
+      (unquoted_string)))
+  (env_instruction
+    (env_pair
+      (unquoted_string))))
+
+==================
+Expansion in expose
+==================
+
+EXPOSE $PORT
+
+---
+
+(source_file
+  (expose_instruction
+    (expansion
+      (variable))))
+
+==================
+Expansions in from
+==================
+
+FROM org/$REPO:$TAG@sha256:$DIGEST AS stage$N
+
+---
+
+(source_file
+  (from_instruction
+    (image_spec
+      (image_name
+        (expansion
+          (variable)))
+      (image_tag
+        (expansion
+          (variable)))
+      (image_digest
+        (expansion
+          (variable))))
+    (image_alias
+      (expansion
+        (variable)))))
+
+==================
+Expansion in label
+==================
+
+LABEL shelf="row$ROW"
+
+---
+
+(source_file
+  (label_instruction
+    (label_pair
+      (unquoted_string)
+      (double_quoted_string
+        (expansion
+          (variable))))))
+
+==================
+Expansion in stopsignal
+==================
+
+STOPSIGNAL $SIG
+
+---
+
+(source_file
+  (stopsignal_instruction
+    (expansion
+      (variable))))
+
+==================
+Expansions in user and group
+==================
+
+USER app$ID:grp${gid}
+
+---
+
+(source_file
+  (user_instruction
+    (unquoted_string
+      (expansion
+        (variable)))
+    (unquoted_string
+      (expansion
+        (variable)))))
+
+==================
+Expansions in volume
+==================
+
+volume /data$A /logs${b}
+
+---
+
+(source_file
+  (volume_instruction
+    (path
+      (expansion
+        (variable)))
+    (path
+      (expansion
+        (variable)))))
+
+==================
+Expansion in workdir
+==================
+
+WORKDIR /srv/$SITE
+
+---
+
+(source_file
+  (workdir_instruction
+    (path
+      (expansion
+        (variable)))))
+
+==================
+Expansions in an onbuild instruction
+==================
+
+ONBUILD ADD /$SRC ./${dest}
+
+---
+
+(source_file
+  (onbuild_instruction
+    (add_instruction
+      (path
+        (expansion
+          (variable)))
+      (path
+        (expansion
+          (variable))))))
