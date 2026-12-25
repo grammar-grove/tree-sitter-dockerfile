@@ -13,10 +13,19 @@ module.exports = grammar({
     $._comment_newline,
     $._literal_dollar,
     $._spaced_expansion_separator,
+    $._file_start,
+    // Matched by their rules below, and by the scanner in a file that escapes with a backtick.
+    $.line_continuation,
+    $.required_line_continuation,
+    $._backtick_shell_text,
+    $._literal_backslash,
+    $._backtick_escape,
+    $._word_separator,
   ],
 
   rules: {
-    source_file: ($) => repeat(seq($._instruction, choice("\n", $._eof_instruction_end))),
+    // The start mark is never there; it tells the scanner that the parser directives may still come.
+    source_file: ($) => seq(optional($._file_start), repeat(seq($._instruction, choice("\n", $._eof_instruction_end)))),
 
     _instruction: ($) =>
       choice(
@@ -133,13 +142,14 @@ module.exports = grammar({
     // WORKDIR takes the rest of the line, spaces included.
     _spaced_path: ($) =>
       seq(
-        choice(/[^-\s\$<]/, /<[^<]/, $.expansion),
+        choice(/[^-\s\$<]/, /<[^<]/, $.expansion, $._literal_backslash),
         repeat(
           choice(
             token.immediate(/[^\s\$]+/),
             token.immediate(/[ \t]+[^\s\$\\]+/),
             $._immediate_expansion,
             $._literal_dollar,
+            $._literal_backslash,
             seq($._spaced_expansion_separator, choice($._immediate_expansion, $._literal_dollar)),
           ),
         ),
@@ -208,6 +218,7 @@ module.exports = grammar({
           /[^-\s\$<]/, // cannot start with a '-' to avoid conflicts with params
           /<[^<]/, // cannot start with a '<<' to avoid conflicts with heredocs (a single < is fine, though)
           $.expansion,
+          $._literal_backslash,
         ),
         repeat(choice(token.immediate(/[^\s\$]+/), $._immediate_expansion, $._literal_dollar)),
       ),
@@ -220,6 +231,7 @@ module.exports = grammar({
             /[^-\s\$<]/, // cannot start with a '-' to avoid conflicts with params
             /<[^-\s\$<]/,
             $.expansion,
+            $._literal_backslash,
           ),
           repeat(choice(token.immediate(/[^\s\$]+/), $._immediate_expansion, $._literal_dollar)),
         ),
@@ -262,7 +274,8 @@ module.exports = grammar({
     _spaced_env_value: ($) => seq($._value, repeat1(seq($._separator, $._value))),
 
     // Whitespace between words, possibly on both sides of a line continuation.
-    _separator: ($) => prec.right(repeat1($._non_newline_whitespace)),
+    // The scanner matches it: blanks that only end a line separate nothing.
+    _separator: ($) => prec.right(repeat1($._word_separator)),
 
     _env_key: ($) => alias(/[a-zA-Z_][a-zA-Z0-9_]*/, $.unquoted_string),
 
@@ -362,6 +375,7 @@ module.exports = grammar({
           //                              |--shell_command--|
           //
           seq($.heredoc_marker, /[ \t]*/),
+          $._backtick_shell_text,
           /[,=-]/,
           // Plain text. As in Docker, `<<` opens a heredoc only at the start of a word, after
           // optional digits, so `$((1<<2))` stays text.
@@ -398,9 +412,12 @@ module.exports = grammar({
         '"',
         repeat(
           choice(
-            token.immediate(/[^"\n\\\$]+/),
+            token.immediate(/[^"\n\\\$`]+/),
+            token.immediate("`"),
             alias($.double_quoted_escape_sequence, $.escape_sequence),
+            alias($._backtick_escape, $.escape_sequence),
             "\\",
+            $._literal_backslash,
             $._immediate_expansion,
             $._literal_dollar,
           ),
@@ -419,7 +436,13 @@ module.exports = grammar({
     unquoted_string: ($) => prec.right(seq(choice($._word_chunk, $._immediate_expansion), repeat($._word_part))),
 
     _word_chunk: ($) =>
-      choice(token.immediate(/[^\s\n\"'\\\$]+/), token.immediate("\\ "), token.immediate(/\\[^\s]/), $._literal_dollar),
+      choice(
+        token.immediate(/[^\s\n\"'\\\$]+/),
+        token.immediate("\\ "),
+        token.immediate(/\\[^\s]/),
+        $._literal_dollar,
+        $._literal_backslash,
+      ),
 
     // Past its first part a word may hold quoted text: `a"b c"d`.
     _word_part: ($) => choice($._word_chunk, $._immediate_expansion, token.immediate(/"[^"\n]*"|'[^'\n]*'/)),
@@ -427,7 +450,5 @@ module.exports = grammar({
     double_quoted_escape_sequence: () => token.immediate(choice("\\\\", '\\"')),
 
     single_quoted_escape_sequence: () => token.immediate(choice("\\\\", "\\'")),
-
-    _non_newline_whitespace: () => token.immediate(/[\t ]+/),
   },
 });

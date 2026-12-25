@@ -3,29 +3,46 @@
   "name": "dockerfile",
   "rules": {
     "source_file": {
-      "type": "REPEAT",
-      "content": {
-        "type": "SEQ",
-        "members": [
-          {
-            "type": "SYMBOL",
-            "name": "_instruction"
-          },
-          {
-            "type": "CHOICE",
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_file_start"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SEQ",
             "members": [
               {
-                "type": "STRING",
-                "value": "\n"
+                "type": "SYMBOL",
+                "name": "_instruction"
               },
               {
-                "type": "SYMBOL",
-                "name": "_eof_instruction_end"
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": "\n"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "_eof_instruction_end"
+                  }
+                ]
               }
             ]
           }
-        ]
-      }
+        }
+      ]
     },
     "_instruction": {
       "type": "CHOICE",
@@ -805,6 +822,10 @@
             {
               "type": "SYMBOL",
               "name": "expansion"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "_literal_backslash"
             }
           ]
         },
@@ -834,6 +855,10 @@
               {
                 "type": "SYMBOL",
                 "name": "_literal_dollar"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_literal_backslash"
               },
               {
                 "type": "SEQ",
@@ -1209,6 +1234,10 @@
             {
               "type": "SYMBOL",
               "name": "expansion"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "_literal_backslash"
             }
           ]
         },
@@ -1261,6 +1290,10 @@
                 {
                   "type": "SYMBOL",
                   "name": "expansion"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_literal_backslash"
                 }
               ]
             },
@@ -1547,7 +1580,7 @@
         "type": "REPEAT1",
         "content": {
           "type": "SYMBOL",
-          "name": "_non_newline_whitespace"
+          "name": "_word_separator"
         }
       }
     },
@@ -2100,6 +2133,10 @@
             ]
           },
           {
+            "type": "SYMBOL",
+            "name": "_backtick_shell_text"
+          },
+          {
             "type": "PATTERN",
             "value": "[,=-]"
           },
@@ -2259,7 +2296,14 @@
                 "type": "IMMEDIATE_TOKEN",
                 "content": {
                   "type": "PATTERN",
-                  "value": "[^\"\\n\\\\\\$]+"
+                  "value": "[^\"\\n\\\\\\$`]+"
+                }
+              },
+              {
+                "type": "IMMEDIATE_TOKEN",
+                "content": {
+                  "type": "STRING",
+                  "value": "`"
                 }
               },
               {
@@ -2272,8 +2316,21 @@
                 "value": "escape_sequence"
               },
               {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_backtick_escape"
+                },
+                "named": true,
+                "value": "escape_sequence"
+              },
+              {
                 "type": "STRING",
                 "value": "\\"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_literal_backslash"
               },
               {
                 "type": "SYMBOL",
@@ -2389,6 +2446,10 @@
         {
           "type": "SYMBOL",
           "name": "_literal_dollar"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_literal_backslash"
         }
       ]
     },
@@ -2442,13 +2503,6 @@
             "value": "\\'"
           }
         ]
-      }
-    },
-    "_non_newline_whitespace": {
-      "type": "IMMEDIATE_TOKEN",
-      "content": {
-        "type": "PATTERN",
-        "value": "[\\t ]+"
       }
     }
   },
@@ -2512,6 +2566,34 @@
     {
       "type": "SYMBOL",
       "name": "_spaced_expansion_separator"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_file_start"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "line_continuation"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "required_line_continuation"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_backtick_shell_text"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_literal_backslash"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_backtick_escape"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_word_separator"
     }
   ],
   "inline": [],

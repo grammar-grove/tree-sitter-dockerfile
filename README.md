@@ -17,9 +17,10 @@ upstream pull requests 58, 72 and 74 are included.
 
 ## Known limitations
 
-- The `# escape=` parser directive is not honoured: only `\` continues a line. Which character escapes would have to be
-  carried into every token.
-- Only the first ten heredocs of one instruction are tracked, to keep the scanner state within tree-sitter's buffer.
+- In a file that opens with ``# escape=` ``, a backtick written against a word, with no space, continues the line only
+  inside a shell command or a double-quoted string.
+- Heredocs of one instruction are tracked while their delimiters fit in about 1000 bytes, the size of tree-sitter's
+  scanner state.
 - `<<` inside a quoted string that itself spans continued lines may be read as a heredoc: quotes are matched one line at
   a time.
 - A comment behind an instruction is not a comment to Docker, and is not one here: `EXPOSE 80 # http` is an error.

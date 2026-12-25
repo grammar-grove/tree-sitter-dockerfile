@@ -1,0 +1,184 @@
+========================================
+Backtick escape directive
+========================================
+# escape=`
+FROM microsoft/nanoserver
+COPY testfile.txt c:\
+RUN dir c:\
+ENV P=c:\ `
+    Q="c:\x\" R="a`"b"
+RUN powershell -Command `
+    $ErrorActionPreference = 'Stop'; `
+    # comment
+    [Environment]::SetEnvironmentVariable('Path', "c:\git\") ; `
+    --quiet
+RUN echo ``
+
+---
+
+(source_file
+  (comment)
+  (from_instruction
+    (image_spec
+      (image_name)))
+  (copy_instruction
+    (path)
+    (path))
+  (run_instruction
+    (shell_command
+      (shell_fragment)))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (unquoted_string))
+    (line_continuation)
+    (env_pair
+      (unquoted_string)
+      (double_quoted_string))
+    (env_pair
+      (unquoted_string)
+      (double_quoted_string
+        (escape_sequence))))
+  (run_instruction
+    (shell_command
+      (shell_fragment)
+      (line_continuation)
+      (shell_fragment)
+      (line_continuation)
+      (comment)
+      (shell_fragment)
+      (line_continuation)
+      (shell_fragment)))
+  (run_instruction
+    (shell_command
+      (shell_fragment))))
+
+========================================
+Trailing blanks after the last word
+========================================
+
+COPY a b 
+ADD a b 
+VOLUME /a 
+ENV a b 
+LABEL c d 
+RUN x
+
+---
+
+(source_file
+  (copy_instruction
+    (path)
+    (path))
+  (add_instruction
+    (path)
+    (path))
+  (volume_instruction
+    (path))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (unquoted_string)))
+  (label_instruction
+    (label_pair
+      (unquoted_string)
+      (unquoted_string)))
+  (run_instruction
+    (shell_command
+      (shell_fragment))))
+
+========================================
+More than ten heredocs
+========================================
+
+COPY <<E0 <<E1 <<E2 <<E3 <<E4 <<E5 <<E6 <<E7 <<E8 <<E9 <<E10 <<E11 /d/
+x
+E0
+x
+E1
+x
+E2
+x
+E3
+x
+E4
+x
+E5
+x
+E6
+x
+E7
+x
+E8
+x
+E9
+x
+E10
+x
+E11
+
+---
+
+(source_file
+  (copy_instruction
+    (path
+      (heredoc_marker))
+    (path
+      (heredoc_marker))
+    (path
+      (heredoc_marker))
+    (path
+      (heredoc_marker))
+    (path
+      (heredoc_marker))
+    (path
+      (heredoc_marker))
+    (path
+      (heredoc_marker))
+    (path
+      (heredoc_marker))
+    (path
+      (heredoc_marker))
+    (path
+      (heredoc_marker))
+    (path
+      (heredoc_marker))
+    (path
+      (heredoc_marker))
+    (path)
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end))
+    (heredoc_block
+      (heredoc_line)
+      (heredoc_end))))
