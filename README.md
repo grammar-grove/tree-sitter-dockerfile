@@ -22,8 +22,8 @@ upstream pull requests 58, 72 and 74 are included.
 - Only the first ten heredocs of one instruction are tracked, to keep the scanner state within tree-sitter's buffer.
 - `<<` inside a quoted string that itself spans continued lines may be read as a heredoc: quotes are matched one line at
   a time.
-- In `WORKDIR`, a `$` expansion that follows a space is not parsed.
-- A file that ends in a continuation backslash with no newline is an error.
+- A comment behind an instruction is not a comment to Docker, and is not one here: `EXPOSE 80 # http` is an error.
+- An expansion in a `LABEL` key (`LABEL ${name}=x`) is not parsed.
 
 ## Use
 

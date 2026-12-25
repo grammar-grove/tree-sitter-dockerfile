@@ -11,6 +11,8 @@ module.exports = grammar({
     $._eof_instruction_end,
     $.comment,
     $._comment_newline,
+    $._literal_dollar,
+    $._spaced_expansion_separator,
   ],
 
   rules: {
@@ -67,8 +69,15 @@ module.exports = grammar({
     expose_instruction: ($) =>
       seq(
         alias(/[eE][xX][pP][oO][sS][eE]/, "EXPOSE"),
-        repeat1(choice($.expose_port, seq($.expansion, optional(token.immediate(/\/[a-zA-Z]+/))))),
+        repeat1(
+          choice(
+            seq($.expose_port, optional(seq($._port_range_end, optional(token.immediate(/\/[a-zA-Z]+/))))),
+            seq($.expansion, optional($._port_range_end), optional(token.immediate(/\/[a-zA-Z]+/))),
+          ),
+        ),
       ),
+
+    _port_range_end: ($) => seq(token.immediate("-"), choice($._immediate_expansion, token.immediate(/\d+/))),
 
     env_instruction: ($) =>
       seq(alias(/[eE][nN][vV]/, "ENV"), choice(repeat1($.env_pair), alias($._spaced_env_pair, $.env_pair))),
@@ -117,7 +126,7 @@ module.exports = grammar({
     _immediate_user_name_or_group: ($) => repeat1($._immediate_user_name_or_group_fragment),
 
     _immediate_user_name_or_group_fragment: ($) =>
-      choice(token.immediate(/([a-zA-Z][-a-zA-Z0-9_]*|[0-9]+)/), $._immediate_expansion),
+      choice(token.immediate(/([a-zA-Z][-a-zA-Z0-9_]*|[0-9]+)/), $._immediate_expansion, $._literal_dollar),
 
     workdir_instruction: ($) => seq(alias(/[wW][oO][rR][kK][dD][iI][rR]/, "WORKDIR"), alias($._spaced_path, $.path)),
 
@@ -125,7 +134,15 @@ module.exports = grammar({
     _spaced_path: ($) =>
       seq(
         choice(/[^-\s\$<]/, /<[^<]/, $.expansion),
-        repeat(choice(token.immediate(/[^\s\$]+/), token.immediate(/[ \t]+[^\s\$\\]+/), $._immediate_expansion)),
+        repeat(
+          choice(
+            token.immediate(/[^\s\$]+/),
+            token.immediate(/[ \t]+[^\s\$\\]+/),
+            $._immediate_expansion,
+            $._literal_dollar,
+            seq($._spaced_expansion_separator, choice($._immediate_expansion, $._literal_dollar)),
+          ),
+        ),
       ),
 
     arg_instruction: ($) => seq(alias(/[aA][rR][gG]/, "ARG"), repeat1($._arg)),
@@ -192,7 +209,7 @@ module.exports = grammar({
           /<[^<]/, // cannot start with a '<<' to avoid conflicts with heredocs (a single < is fine, though)
           $.expansion,
         ),
-        repeat(choice(token.immediate(/[^\s\$]+/), $._immediate_expansion)),
+        repeat(choice(token.immediate(/[^\s\$]+/), $._immediate_expansion, $._literal_dollar)),
       ),
 
     path_with_heredoc: ($) =>
@@ -204,7 +221,7 @@ module.exports = grammar({
             /<[^-\s\$<]/,
             $.expansion,
           ),
-          repeat(choice(token.immediate(/[^\s\$]+/), $._immediate_expansion)),
+          repeat(choice(token.immediate(/[^\s\$]+/), $._immediate_expansion, $._literal_dollar)),
         ),
       ),
 
@@ -263,21 +280,22 @@ module.exports = grammar({
       ),
 
     label_pair: ($) =>
-      seq(
-        field(
-          "key",
-          choice(alias(/[-a-zA-Z0-9\._\/]+/, $.unquoted_string), $.double_quoted_string, $.single_quoted_string),
+      prec.right(
+        seq(
+          field("key", choice(alias($._label_key, $.unquoted_string), $.double_quoted_string, $.single_quoted_string)),
+          token.immediate("="),
+          optional(field("value", $._value)),
         ),
-        token.immediate("="),
-        field("value", $._value),
       ),
 
     _spaced_label_pair: ($) =>
       seq(
-        field("key", alias(/[-a-zA-Z0-9\._\/]+/, $.unquoted_string)),
+        field("key", alias($._label_key, $.unquoted_string)),
         $._separator,
         field("value", choice($._value, alias($._spaced_env_value, $.unquoted_string))),
       ),
+
+    _label_key: () => /[^\s="'\\$]+/,
 
     image_spec: ($) =>
       seq(
@@ -288,7 +306,11 @@ module.exports = grammar({
     image_name: ($) =>
       seq(choice(/[^@:\s\$-]/, $.expansion), repeat(choice(token.immediate(/[^@:\s\$]+/), $._immediate_expansion))),
 
-    image_tag: ($) => seq(token.immediate(":"), repeat1(choice(token.immediate(/[^@\s\$]+/), $._immediate_expansion))),
+    image_tag: ($) =>
+      seq(
+        token.immediate(":"),
+        repeat1(choice(token.immediate(/[^@\s\$]+/), $._immediate_expansion, $._literal_dollar)),
+      ),
 
     image_digest: ($) =>
       seq(token.immediate("@"), repeat1(choice(token.immediate(/[a-zA-Z0-9:]+/), $._immediate_expansion))),
@@ -318,8 +340,8 @@ module.exports = grammar({
 
     image_alias: ($) =>
       seq(
-        choice(/[-a-zA-Z0-9_]+/, $.expansion),
-        repeat(choice(token.immediate(/[-a-zA-Z0-9_]+/), $._immediate_expansion)),
+        choice(/[-a-zA-Z0-9_][-a-zA-Z0-9_.]*/, $.expansion),
+        repeat(choice(token.immediate(/[-a-zA-Z0-9_.]+/), $._immediate_expansion)),
       ),
 
     shell_command: ($) =>
@@ -380,6 +402,7 @@ module.exports = grammar({
             alias($.double_quoted_escape_sequence, $.escape_sequence),
             "\\",
             $._immediate_expansion,
+            $._literal_dollar,
           ),
         ),
         '"',
@@ -395,7 +418,8 @@ module.exports = grammar({
 
     unquoted_string: ($) => prec.right(seq(choice($._word_chunk, $._immediate_expansion), repeat($._word_part))),
 
-    _word_chunk: () => choice(token.immediate(/[^\s\n\"'\\\$]+/), token.immediate("\\ "), token.immediate(/\\[^\s]/)),
+    _word_chunk: ($) =>
+      choice(token.immediate(/[^\s\n\"'\\\$]+/), token.immediate("\\ "), token.immediate(/\\[^\s]/), $._literal_dollar),
 
     // Past its first part a word may hold quoted text: `a"b c"d`.
     _word_part: ($) => choice($._word_chunk, $._immediate_expansion, token.immediate(/"[^"\n]*"|'[^'\n]*'/)),

@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,6 +27,8 @@ enum TokenType {
     EOF_INSTRUCTION_END,
     COMMENT,
     COMMENT_NEWLINE,
+    LITERAL_DOLLAR,
+    SPACED_EXPANSION_SEPARATOR,
 };
 
 void *tree_sitter_dockerfile_external_scanner_create() {
@@ -374,6 +377,31 @@ bool tree_sitter_dockerfile_external_scanner_scan(void *payload, TSLexer *lexer,
         return scan_marker(state, lexer);
     }
 
+    // A `$` that opens no expansion: `"^a$"`, `$$`, `$1`.
+    if (valid_symbols[LITERAL_DOLLAR] && lexer->lookahead == '$') {
+        lexer->advance(lexer, false);
+        if (lexer->lookahead == '{' || lexer->lookahead == '_' ||
+            (lexer->lookahead < 128 && isalpha((int)lexer->lookahead))) {
+            return false;
+        }
+        lexer->result_symbol = LITERAL_DOLLAR;
+        return true;
+    }
+
+    // The blanks before an expansion in a path that runs to the end of the line.
+    if (valid_symbols[SPACED_EXPANSION_SEPARATOR] && (lexer->lookahead == ' ' || lexer->lookahead == '\t')) {
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+            lexer->advance(lexer, false);
+        }
+        if (lexer->lookahead == '$') {
+            lexer->result_symbol = SPACED_EXPANSION_SEPARATOR;
+            return true;
+        }
+        if (!lexer->eof(lexer)) {
+            return false;
+        }
+    }
+
     bool in_body = valid_symbols[HEREDOC_LINE] || valid_symbols[HEREDOC_END];
     if (!in_body && valid_symbols[COMMENT]) {
         if (scan_comment(state, lexer, valid_symbols))
@@ -386,6 +414,21 @@ bool tree_sitter_dockerfile_external_scanner_scan(void *payload, TSLexer *lexer,
     // The last instruction of a file may end at EOF instead of a linebreak.
     if (valid_symbols[EOF_INSTRUCTION_END] && !state->in_heredoc &&
         state->heredoc_count == 0 && lexer->eof(lexer)) {
+        lexer->result_symbol = EOF_INSTRUCTION_END;
+        return true;
+    }
+
+    // So may a continuation with nothing behind it.
+    if (valid_symbols[EOF_INSTRUCTION_END] && !state->in_heredoc && state->heredoc_count == 0 &&
+        lexer->lookahead == '\\') {
+        lexer->advance(lexer, false);
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == '\r' ||
+               lexer->lookahead == '\n') {
+            lexer->advance(lexer, false);
+        }
+        if (!lexer->eof(lexer)) {
+            return false;
+        }
         lexer->result_symbol = EOF_INSTRUCTION_END;
         return true;
     }
