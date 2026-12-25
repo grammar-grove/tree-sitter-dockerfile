@@ -421,13 +421,20 @@ bool tree_sitter_dockerfile_external_scanner_scan(void *payload, TSLexer *lexer,
     // So may a continuation with nothing behind it.
     if (valid_symbols[EOF_INSTRUCTION_END] && !state->in_heredoc && state->heredoc_count == 0 &&
         lexer->lookahead == '\\') {
+        lexer->mark_end(lexer);
         lexer->advance(lexer, false);
+        bool has_newline = false;
         while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == '\r' ||
                lexer->lookahead == '\n') {
+            has_newline = has_newline || lexer->lookahead == '\n';
             lexer->advance(lexer, false);
         }
         if (!lexer->eof(lexer)) {
             return false;
+        }
+        // With a newline the continuation is a token of its own behind an empty end; without one it is the end.
+        if (!has_newline) {
+            lexer->mark_end(lexer);
         }
         lexer->result_symbol = EOF_INSTRUCTION_END;
         return true;
