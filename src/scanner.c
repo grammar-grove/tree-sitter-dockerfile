@@ -1,4 +1,3 @@
-#include <ctype.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -83,6 +82,11 @@ void tree_sitter_dockerfile_external_scanner_deserialize(void *payload,
     state->length = length - 5;
     memcpy(state->heredocs, &buffer[5], state->length);
 }
+
+// Not <ctype.h>: wasm32 builds link no libc. ~keep
+static bool is_ascii_alpha(int32_t c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+
+static char ascii_lower(int32_t c) { return (char)(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c); }
 
 static void skip_whitespace(TSLexer *lexer) {
     while (lexer->lookahead != '\0' && lexer->lookahead != '\n' &&
@@ -294,7 +298,7 @@ static bool scan_comment(scanner_state *state, TSLexer *lexer, const bool *valid
         // The directive's name and value, without blanks and in lower case.
         int32_t c = lexer->lookahead;
         if (may_be_directive && c != ' ' && c != '\t' && c != '\r' && length < sizeof(text) - 1)
-            text[length++] = c < 128 ? (char)tolower((int)c) : '?';
+            text[length++] = c < 128 ? ascii_lower(c) : '?';
         lexer->advance(lexer, false);
     }
     if (may_be_directive) {
@@ -510,7 +514,7 @@ bool tree_sitter_dockerfile_external_scanner_scan(void *payload, TSLexer *lexer,
     if (valid_symbols[LITERAL_DOLLAR] && lexer->lookahead == '$') {
         lexer->advance(lexer, false);
         if (lexer->lookahead == '{' || lexer->lookahead == '_' ||
-            (lexer->lookahead < 128 && isalpha((int)lexer->lookahead))) {
+            (lexer->lookahead < 128 && is_ascii_alpha(lexer->lookahead))) {
             return false;
         }
         lexer->result_symbol = LITERAL_DOLLAR;
